@@ -109,6 +109,7 @@ end
     OnPurchase returns success
 ]]
 function Cashier.AddProduct(ProductId: number, OnPurchase: OnPurchase)
+	Cashier._Register()
 	local c = t.tuple(t.number, t.callback)
 	assert(c(ProductId, OnPurchase))
 	Register[tostring(ProductId)] = {
@@ -121,6 +122,7 @@ end
     Also provides a label alias for that pass
 ]]
 function Cashier.AddPass(GamepassId: number, label: string, OnReapply: OnReapply?, OnPurchase: OnPurchase?)
+	Cashier._Register()
 	local c = t.tuple(t.number, t.string, t.optional(t.callback :: any), t.optional(t.callback :: any))
 	assert(c(GamepassId, OnReapply, label, OnPurchase))
 	table.insert(GamepassLabels, { GamepassId, label })
@@ -202,10 +204,21 @@ function Cashier.GetProductPrice(DevProductId: number)
 	return nil
 end
 
--- Headless runs don't have ProcessReceipt, so we check it to avoid a jTools require warn in those runs
-if jUtil.HasProperty(MarketplaceService, "ProcessReceipt") then
-	MarketplaceService.ProcessReceipt = DevproductPurchase
-	MarketplaceService.PromptGamePassPurchaseFinished:Connect(GamepassPurchase)
+local Registered = false
+--[[
+	We only register if any of the add functions are called so that if Cashier is unused it does not steal the callback
+]]
+function Cashier._Register()
+	if Registered then
+		return
+	end
+	Registered = true
+
+	-- Headless runs don't have ProcessReceipt, so we check it to avoid a jTools require warn in those runs
+	if jUtil.HasProperty(MarketplaceService, "ProcessReceipt") then
+		MarketplaceService.ProcessReceipt = DevproductPurchase
+		MarketplaceService.PromptGamePassPurchaseFinished:Connect(GamepassPurchase)
+	end
 end
 
 return Cashier
